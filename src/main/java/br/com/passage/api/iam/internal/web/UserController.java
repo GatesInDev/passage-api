@@ -32,9 +32,9 @@ import java.util.UUID;
 @RequestMapping("api/v1/users")
 @RequiredArgsConstructor
 /**
- * O administrador geral administra os usuários de todas as empresas; o
- * gestor de frota, apenas os da própria. O recorte em si é do
- * {@code UserAccessService} — aqui só se decide quem entra.
+ * O administrador e o gestor de frota administram os usuários da própria
+ * empresa. O recorte em si é do {@code UserAccessService} — aqui só se
+ * decide quem entra.
  */
 @PreAuthorize("hasAnyRole('ADMIN', 'FLEET_MANAGER')")
 public class UserController {
@@ -46,7 +46,7 @@ public class UserController {
 
     @Operation(
             summary = "Cadastrar usuário",
-            description = "Cria um novo usuário ou operador. O gestor de frota cadastra sempre dentro da própria empresa e não pode criar administradores."
+            description = "Cria um novo usuário ou operador, sempre dentro da empresa de quem cadastra. O gestor de frota não pode criar administradores."
     )
     @ApiResponses(value = {
             @ApiResponse(
@@ -55,7 +55,7 @@ public class UserController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = UserResponse.class))
             ),
             @ApiResponse(responseCode = "400", description = "Payload com campos inválidos", content = @Content),
-            @ApiResponse(responseCode = "403", description = "Gestor tentando criar administrador", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Gestor tentando criar administrador, ou operador sem empresa vinculada", content = @Content),
             @ApiResponse(responseCode = "409", description = "E-mail já existente na base de dados", content = @Content)
     })
     @PostMapping
@@ -89,7 +89,7 @@ public class UserController {
 
     @Operation(
             summary = "Listar todos os usuários",
-            description = "Retorna os operadores e passageiros registrados: todos, para o administrador geral; apenas os da própria empresa, para o gestor de frota."
+            description = "Retorna os operadores da empresa de quem consulta."
     )
     @ApiResponse(
             responseCode = "200",
@@ -104,7 +104,7 @@ public class UserController {
 
     @Operation(
             summary = "Atualizar usuário",
-            description = "Atualiza o nome, papel funcional, status de ativação ou transportadora de um usuário existente. O gestor de frota não transfere usuários para outra empresa."
+            description = "Atualiza o nome, papel funcional e status de ativação de um usuário da própria empresa. A transportadora não muda por aqui."
     )
     @ApiResponses(value = {
             @ApiResponse(

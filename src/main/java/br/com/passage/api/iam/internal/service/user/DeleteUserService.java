@@ -22,7 +22,7 @@ public class DeleteUserService {
                 .filter(existingUser -> !existingUser.isDeleted())
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com o identificador: " + id));
 
-        userAccessService.requireVisible(user);
+        userAccessService.requireManageable(user);
 
         user.setDeleted(true);
         user.setActive(false);

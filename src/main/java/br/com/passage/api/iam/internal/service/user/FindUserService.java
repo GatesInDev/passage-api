@@ -29,19 +29,10 @@ public class FindUserService {
         return toResponse(user);
     }
 
-    /**
-     * Usuários visíveis para quem está operando: todos, para o
-     * administrador geral; apenas os da própria empresa, para o gestor.
-     */
+    /** Usuários da empresa de quem está operando. */
     @Transactional(readOnly = true)
     public List<UserResponse> executeAll() {
-        UUID companyId = userAccessService.currentCompanyId();
-
-        List<User> users = companyId == null
-                ? userRepository.findAll()
-                : userRepository.findAllByCompanyUuid(companyId);
-
-        return users.stream()
+        return userRepository.findAllByCompanyUuid(userAccessService.currentCompanyId()).stream()
                 .filter(user -> !user.isDeleted())
                 .map(this::toResponse)
                 .toList();
