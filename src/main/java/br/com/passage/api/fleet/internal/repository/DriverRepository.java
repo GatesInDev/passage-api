@@ -23,7 +23,7 @@ public interface DriverRepository extends JpaRepository<Driver, UUID> {
             select distinct item from Driver item
             join fetch item.company company
             where item.isDeleted = false and company.isDeleted = false
-            and (:companyId is null or company.id = :companyId)
+            and company.id = :companyId
             """)
     List<Driver> findAllVisible(@Param("companyId") UUID companyId);
 

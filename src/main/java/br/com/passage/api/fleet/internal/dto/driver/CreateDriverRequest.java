@@ -13,6 +13,6 @@ public record CreateDriverRequest(
         String licenseNumber,
         @Size(max = 5)
         String licenseCategory,
-        @Schema(description = "Required for administrators; managers always use their authenticated company.")
+        @Schema(description = "Ignored; the authenticated company owns the record.")
         UUID companyUuid
 ) {}

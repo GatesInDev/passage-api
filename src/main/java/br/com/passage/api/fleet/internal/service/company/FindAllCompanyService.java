@@ -20,9 +20,7 @@ public class FindAllCompanyService {
     @Transactional(readOnly = true)
     public List<CompanyResponse> execute() {
         UUID companyId = fleetAccessService.currentCompanyId();
-        var companies = companyId == null
-                ? companyRepository.findAllByIsDeletedFalse()
-                : companyRepository.findAllByIdAndIsDeletedFalse(companyId);
+        var companies = companyRepository.findAllByIdAndIsDeletedFalse(companyId);
         return companies.stream().map(CompanyResponse::from).toList();
     }
 }

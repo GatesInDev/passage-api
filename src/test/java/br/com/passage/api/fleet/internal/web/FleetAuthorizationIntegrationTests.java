@@ -11,6 +11,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class FleetAuthorizationIntegrationTests extends FleetIntegrationTestSupport {
 
     @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"ADMIN", "FLEET_MANAGER"})
+    void tenantIsRequiredForFleetAccess(UserRole role) throws Exception {
+        for (String path : new String[]{"/api/v1/companies", "/api/v1/buses", "/api/v1/drivers", seatPath(ownBus),
+                "/api/v1/buses/" + ownBus.getId(), "/api/v1/drivers/" + ownDriver.getId()}) {
+            mvc.perform(get(path).with(principal(role, null))).andExpect(status().isForbidden());
+        }
+    }
+
+    @ParameterizedTest
     @EnumSource(value = UserRole.class, names = {"CUSTOMER", "INSPECTOR", "TICKET_SELLER"})
     void otherRolesCannotAccessFleetEvenWhenLinkedToTheSameTenant(UserRole role) throws Exception {
         for (String path : new String[]{"/api/v1/companies", "/api/v1/buses", "/api/v1/drivers", seatPath(ownBus)}) {

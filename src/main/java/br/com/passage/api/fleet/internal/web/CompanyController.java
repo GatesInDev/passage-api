@@ -67,7 +67,7 @@ public class CompanyController {
                     content = @Content
             )
     })
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("denyAll()")
     @PostMapping
     public ResponseEntity<CompanyResponse> create(@Valid @RequestBody CreateCompanyRequest request) {
         CompanyResponse response = createCompanyService.execute(request);

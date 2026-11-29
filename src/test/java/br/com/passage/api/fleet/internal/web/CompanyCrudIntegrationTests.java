@@ -27,11 +27,13 @@ class CompanyCrudIntegrationTests extends FleetIntegrationTestSupport {
     }
 
     @Test
-    void administratorCanCreateAndListBothTenants() throws Exception {
-        admin(get("/api/v1/companies")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
-        admin(post("/api/v1/companies").content(PAYLOAD)).andExpect(status().isCreated())
-                .andExpect(jsonPath("isActive").value(true));
-        admin(post("/api/v1/companies").content(PAYLOAD)).andExpect(status().isConflict());
+    void administratorCannotCreateOrAccessOtherCompanies() throws Exception {
+        admin(get("/api/v1/companies")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        admin(post("/api/v1/companies").content(PAYLOAD)).andExpect(status().isForbidden());
+        admin(get("/api/v1/companies/{id}", otherCompany.getId())).andExpect(status().isForbidden());
+        admin(patch("/api/v1/companies/{id}", otherCompany.getId()).content(PAYLOAD)).andExpect(status().isForbidden());
+        admin(delete("/api/v1/companies/{id}", otherCompany.getId())).andExpect(status().isForbidden());
+        assertFalse(companies.findById(otherCompany.getId()).orElseThrow().isDeleted());
     }
 
     @Test
@@ -55,9 +57,9 @@ class CompanyCrudIntegrationTests extends FleetIntegrationTestSupport {
         manager(get("/api/v1/companies")).andExpect(jsonPath("$.length()").value(0));
         manager(get("/api/v1/buses")).andExpect(jsonPath("$.length()").value(0));
         manager(get("/api/v1/drivers")).andExpect(jsonPath("$.length()").value(0));
-        admin(get("/api/v1/companies")).andExpect(jsonPath("$.length()").value(1));
-        admin(get("/api/v1/buses")).andExpect(jsonPath("$.length()").value(1));
-        admin(get("/api/v1/drivers")).andExpect(jsonPath("$.length()").value(1));
+        admin(get("/api/v1/companies")).andExpect(jsonPath("$.length()").value(0));
+        admin(get("/api/v1/buses")).andExpect(jsonPath("$.length()").value(0));
+        admin(get("/api/v1/drivers")).andExpect(jsonPath("$.length()").value(0));
         admin(get("/api/v1/companies/{id}", ownCompany.getId())).andExpect(status().isNotFound());
         manager(patch("/api/v1/companies/{id}", ownCompany.getId()).content(PAYLOAD)).andExpect(status().isNotFound());
         admin(get("/api/v1/buses/{id}", ownBus.getId())).andExpect(status().isNotFound());

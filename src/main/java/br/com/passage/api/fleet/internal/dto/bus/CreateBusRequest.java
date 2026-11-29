@@ -15,6 +15,6 @@ public record CreateBusRequest(
         String manufacturer,
         @NotBlank @Size(max = 8)
         String licensePlate,
-        @Schema(description = "Required for administrators; managers always use their authenticated company.")
+        @Schema(description = "Ignored; the authenticated company owns the record.")
         UUID companyUuid
 ) {}
