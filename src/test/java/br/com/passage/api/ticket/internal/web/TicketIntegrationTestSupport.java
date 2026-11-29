@@ -50,6 +50,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 abstract class TicketIntegrationTestSupport {
 
     protected static final String PATH = "/api/v1/tickets";
+    private int busSequence;
 
     @Autowired protected MockMvc mvc;
     @Autowired protected TicketRepository tickets;
@@ -144,7 +145,7 @@ abstract class TicketIntegrationTestSupport {
     }
 
     protected Bus saveBus(Company company) {
-        String plate = "AAA" + randomDigits(4);
+        String plate = "AAA%04d".formatted(++busSequence);
         return buses.save(Bus.builder()
                 .company(company)
                 .code(plate)
@@ -165,14 +166,6 @@ abstract class TicketIntegrationTestSupport {
                 .quality(SeatQuality.STANDARD)
                 .isActive(true)
                 .build());
-    }
-
-    /** Dígitos aleatórios para documentos e placas únicos entre execuções. */
-    protected String randomDigits(int length) {
-        String digits = Long.toString(Math.abs(System.nanoTime()));
-        return digits.length() >= length
-                ? digits.substring(digits.length() - length)
-                : "0".repeat(length - digits.length()) + digits;
     }
 
     protected Trip saveTrip(String codePrefix, UUID companyUuid, UUID busId, TripStatus status) {

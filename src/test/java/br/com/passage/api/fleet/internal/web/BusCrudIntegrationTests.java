@@ -43,21 +43,39 @@ class BusCrudIntegrationTests extends FleetIntegrationTestSupport {
     }
 
     @Test
-    void administratorCanReadAndManageMultipleTenants() throws Exception {
-        admin(get("/api/v1/buses")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
-        admin(get("/api/v1/buses/{id}", otherBus.getId())).andExpect(status().isOk());
+    void administratorCannotReadUpdateOrDeleteAnotherTenantRecord() throws Exception {
+        admin(get("/api/v1/buses")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(ownBus.getId().toString()));
+        admin(get("/api/v1/buses/{id}", otherBus.getId())).andExpect(status().isNotFound());
         admin(put("/api/v1/buses/{id}", otherBus.getId()).content("{" + FIELDS + ",\"isActive\":true}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("companyUuid").value(otherCompany.getId().toString()));
-        admin(post("/api/v1/buses").content("{" + FIELDS.replace("XYZ9A87", "NEW1A23")
+                .andExpect(status().isNotFound());
+        admin(delete("/api/v1/buses/{id}", otherBus.getId())).andExpect(status().isNotFound());
+        assertFalse(buses.findById(otherBus.getId()).orElseThrow().isDeleted());
+    }
+
+    @Test
+    void administratorCreationUsesAuthenticatedTenantDespiteSpoofedPayload() throws Exception {
+        var response = admin(post("/api/v1/buses").content("{" + FIELDS
                 + ",\"companyUuid\":\"" + otherCompany.getId() + "\"}"))
-                .andExpect(status().isCreated()).andExpect(jsonPath("companyUuid").value(otherCompany.getId().toString()));
-        admin(delete("/api/v1/buses/{id}", otherBus.getId())).andExpect(status().isNoContent());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("companyUuid").value(ownCompany.getId().toString()))
+                .andExpect(jsonPath("isActive").value(true));
+        UUID id = responseId(response);
+        admin(put("/api/v1/buses/{id}", id).content("{" + FIELDS.replace("XYZ9A87", "NEW1A23")
+                + ",\"isActive\":false,\"companyUuid\":\"" + otherCompany.getId() + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("licensePlate").value("NEW1A23"))
+                .andExpect(jsonPath("companyUuid").value(ownCompany.getId().toString()))
+                .andExpect(jsonPath("isActive").value(false));
     }
 
     @Test
     void missingOrDeletedCompanyCannotBeUsedForCreation() throws Exception {
-        admin(post("/api/v1/buses").content("{" + FIELDS + "}")).andExpect(status().isConflict());
-        admin(post("/api/v1/buses").content("{" + FIELDS + ",\"companyUuid\":\"" + UUID.randomUUID() + "\"}"))
+        mvc.perform(post("/api/v1/buses").contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content("{" + FIELDS + "}").with(principal(UserRole.ADMIN, null)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/buses").contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content("{" + FIELDS + "}").with(principal(UserRole.ADMIN, UUID.randomUUID())))
                 .andExpect(status().isNotFound());
         admin(delete("/api/v1/companies/{id}", ownCompany.getId())).andExpect(status().isNoContent());
         manager(post("/api/v1/buses").content("{" + FIELDS + "}")).andExpect(status().isNotFound());

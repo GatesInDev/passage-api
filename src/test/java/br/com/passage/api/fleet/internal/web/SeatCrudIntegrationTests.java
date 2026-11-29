@@ -59,11 +59,13 @@ class SeatCrudIntegrationTests extends FleetIntegrationTestSupport {
     }
 
     @Test
-    void administratorCanManageSeatsAcrossTenants() throws Exception {
-        admin(get(seatPath(otherBus))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
-        UUID id = responseId(admin(post(seatPath(otherBus)).content(CREATE)).andExpect(status().isCreated()));
-        admin(put(seatPath(otherBus) + "/" + id).content(UPDATE)).andExpect(status().isOk());
-        admin(delete(seatPath(otherBus) + "/" + id)).andExpect(status().isNoContent());
+    void administratorCannotAccessAnySeatOperationOnAnotherTenantBus() throws Exception {
+        admin(get(seatPath(otherBus))).andExpect(status().isNotFound());
+        admin(get(seatPath(otherBus) + "/" + otherSeat.getId())).andExpect(status().isNotFound());
+        admin(post(seatPath(otherBus)).content(CREATE)).andExpect(status().isNotFound());
+        admin(put(seatPath(otherBus) + "/" + otherSeat.getId()).content(UPDATE)).andExpect(status().isNotFound());
+        admin(delete(seatPath(otherBus) + "/" + otherSeat.getId())).andExpect(status().isNotFound());
+        assertEquals(2, seats.count());
     }
 
     @Test
@@ -101,7 +103,9 @@ class SeatCrudIntegrationTests extends FleetIntegrationTestSupport {
                 .andExpect(status().isOk());
         manager(delete(seatPath(ownBus) + "/" + id)).andExpect(status().isNoContent());
         manager(post(seatPath(ownBus)).content(CREATE)).andExpect(status().isConflict());
-        admin(post(seatPath(otherBus)).content(CREATE)).andExpect(status().isCreated());
+        mvc.perform(post(seatPath(otherBus)).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(CREATE).with(principal(br.com.passage.api.iam.enums.UserRole.ADMIN, otherCompany.getId())))
+                .andExpect(status().isCreated());
     }
 
     @Test

@@ -25,7 +25,7 @@ public interface BusRepository extends JpaRepository<Bus, UUID> {
             join fetch item.company company
             left join fetch item.seats
             where item.isDeleted = false and company.isDeleted = false
-            and (:companyId is null or company.id = :companyId)
+            and company.id = :companyId
             """)
     List<Bus> findAllVisible(@Param("companyId") UUID companyId);
 

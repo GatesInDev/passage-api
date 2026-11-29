@@ -22,10 +22,8 @@ public class FleetAccessService {
 
     public UUID currentCompanyId() {
         var user = iamApi.currentUser();
-        if (user.role() == UserRole.ADMIN) {
-            return null;
-        }
-        if (user.role() != UserRole.FLEET_MANAGER || user.companyUuid() == null) {
+        if ((user.role() != UserRole.ADMIN && user.role() != UserRole.FLEET_MANAGER)
+                || user.companyUuid() == null) {
             throw new AccessDeniedException("Fleet access requires an administrator or a manager linked to a company.");
         }
         return user.companyUuid();
@@ -34,7 +32,7 @@ public class FleetAccessService {
     @Transactional(readOnly = true)
     public Company requireCompany(UUID companyId) {
         UUID currentCompanyId = currentCompanyId();
-        if (currentCompanyId != null && !currentCompanyId.equals(companyId)) {
+        if (!currentCompanyId.equals(companyId)) {
             throw new AccessDeniedException("You cannot access another company's fleet.");
         }
         if (companyId == null) {
@@ -47,6 +45,6 @@ public class FleetAccessService {
     @Transactional(readOnly = true)
     public Company resolveCompany(UUID requestedCompanyId) {
         UUID currentCompanyId = currentCompanyId();
-        return requireCompany(currentCompanyId == null ? requestedCompanyId : currentCompanyId);
+        return requireCompany(currentCompanyId);
     }
 }

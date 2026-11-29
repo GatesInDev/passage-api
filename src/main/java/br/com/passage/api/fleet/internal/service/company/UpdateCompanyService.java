@@ -5,11 +5,8 @@ import br.com.passage.api.fleet.internal.dto.company.CompanyResponse;
 import br.com.passage.api.fleet.internal.dto.company.UpdateCompanyRequest;
 import br.com.passage.api.fleet.internal.repository.CompanyRepository;
 import br.com.passage.api.shared.domain.exceptions.BusinessException;
-import br.com.passage.api.iam.IamApi;
-import br.com.passage.api.iam.enums.UserRole;
-import org.springframework.security.access.AccessDeniedException;
+import br.com.passage.api.fleet.internal.service.FleetAccessService;
 import org.springframework.transaction.annotation.Transactional;
-import br.com.passage.api.shared.domain.exceptions.ResourceNotFoundException;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -20,19 +17,12 @@ import java.util.UUID;
 public class UpdateCompanyService
 {
     private final CompanyRepository companyRepository;
-    private final IamApi iamApi;
+    private final FleetAccessService fleetAccessService;
 
     @Transactional
     public CompanyResponse execute(UUID id, UpdateCompanyRequest request)
     {
-        var currentUser = iamApi.currentUser();
-        if (currentUser.role() != UserRole.ADMIN
-                && (currentUser.role() != UserRole.FLEET_MANAGER || !id.equals(currentUser.companyUuid()))) {
-            throw new AccessDeniedException("Você não tem permissão para atualizar esta empresa");
-        }
-
-        Company savedCompany = companyRepository.findByIdAndIsDeletedFalse(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Company not found: " + id));
+        Company savedCompany = fleetAccessService.requireCompany(id);
 
         if (companyRepository.existsByDocumentIdAndIdNot(request.documentId(), id)) {
             throw new BusinessException("Já existe uma empresa cadastrada com o CNPJ " + request.documentId());

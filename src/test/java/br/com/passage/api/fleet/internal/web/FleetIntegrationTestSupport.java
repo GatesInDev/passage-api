@@ -95,7 +95,7 @@ abstract class FleetIntegrationTestSupport {
 
     protected ResultActions admin(MockHttpServletRequestBuilder request) throws Exception {
         return mvc.perform(request.contentType(MediaType.APPLICATION_JSON)
-                .with(principal(UserRole.ADMIN, null)));
+                .with(principal(UserRole.ADMIN, ownCompany.getId())));
     }
 
     protected UUID responseId(ResultActions result) throws Exception {
