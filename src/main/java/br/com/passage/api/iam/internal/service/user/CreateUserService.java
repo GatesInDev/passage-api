@@ -28,9 +28,9 @@ public class CreateUserService {
 
         userAccessService.requireAssignableRole(request.role());
 
-        // O gestor cadastra sempre dentro da própria empresa, qualquer
-        // que seja a empresa informada no payload.
-        UUID companyUuid = userAccessService.resolveCompany(request.companyUuid());
+        // Ninguém cadastra fora da própria empresa: a empresa que vier
+        // no payload é ignorada.
+        UUID companyUuid = userAccessService.currentCompanyId();
 
         String encodedPassword = passwordEncoder.encode(request.password());
 

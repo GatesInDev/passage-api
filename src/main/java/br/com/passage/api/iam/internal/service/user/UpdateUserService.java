@@ -29,8 +29,8 @@ public class UpdateUserService {
 
         user.setName(request.name());
         user.setRole(request.role());
-        // O gestor não transfere ninguém para outra empresa.
-        user.setCompanyUuid(userAccessService.resolveCompany(request.companyUuid()));
+        // Ninguém transfere usuário para outra empresa.
+        user.setCompanyUuid(userAccessService.currentCompanyId());
         user.setActive(request.isActive());
 
         User updatedUser = userRepository.save(user);

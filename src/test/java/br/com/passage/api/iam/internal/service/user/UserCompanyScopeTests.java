@@ -21,8 +21,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 /**
- * Recorte por empresa do cadastro de usuários: o administrador geral
- * administra todas, o gestor de frota apenas a sua.
+ * Recorte por empresa do cadastro de usuários: administrador e gestor
+ * administram a própria empresa, e ninguém administra as outras.
  */
 class UserCompanyScopeTests {
 
@@ -45,15 +45,21 @@ class UserCompanyScopeTests {
     // ---------- alcance ----------
 
     @Test
-    void administradorNaoTemRecorte() {
-        autenticado(UserRole.ADMIN, null);
-        assertNull(access.currentCompanyId());
+    void administradorFicaNaPropriaEmpresa() {
+        autenticado(UserRole.ADMIN, minhaEmpresa);
+        assertEquals(minhaEmpresa, access.currentCompanyId());
     }
 
     @Test
     void gestorFicaNaPropriaEmpresa() {
         autenticado(UserRole.FLEET_MANAGER, minhaEmpresa);
         assertEquals(minhaEmpresa, access.currentCompanyId());
+    }
+
+    @Test
+    void administradorSemEmpresaNaoAdministraNinguem() {
+        autenticado(UserRole.ADMIN, null);
+        assertThrows(AccessDeniedException.class, access::currentCompanyId);
     }
 
     @Test
@@ -71,17 +77,8 @@ class UserCompanyScopeTests {
     // ---------- listagem ----------
 
     @Test
-    void administradorListaTodasAsEmpresas() {
-        autenticado(UserRole.ADMIN, null);
-        when(repository.findAll()).thenReturn(List.of(usuarioDa(minhaEmpresa), usuarioDa(outraEmpresa)));
-
-        assertEquals(2, new FindUserService(repository, access).executeAll().size());
-        verify(repository, never()).findAllByCompanyUuid(any());
-    }
-
-    @Test
-    void gestorListaApenasAPropriaEmpresa() {
-        autenticado(UserRole.FLEET_MANAGER, minhaEmpresa);
+    void listagemTrazApenasAPropriaEmpresa() {
+        autenticado(UserRole.ADMIN, minhaEmpresa);
         when(repository.findAllByCompanyUuid(minhaEmpresa)).thenReturn(List.of(usuarioDa(minhaEmpresa)));
 
         assertEquals(1, new FindUserService(repository, access).executeAll().size());
@@ -91,8 +88,8 @@ class UserCompanyScopeTests {
     // ---------- consulta, alteração e remoção ----------
 
     @Test
-    void gestorNaoAbreUsuarioDeOutraEmpresa() {
-        autenticado(UserRole.FLEET_MANAGER, minhaEmpresa);
+    void naoAbreUsuarioDeOutraEmpresa() {
+        autenticado(UserRole.ADMIN, minhaEmpresa);
         UUID id = UUID.randomUUID();
         when(repository.findById(id)).thenReturn(Optional.of(usuarioDa(outraEmpresa)));
 
@@ -100,7 +97,7 @@ class UserCompanyScopeTests {
     }
 
     @Test
-    void gestorNaoRemoveUsuarioDeOutraEmpresa() {
+    void naoRemoveUsuarioDeOutraEmpresa() {
         autenticado(UserRole.FLEET_MANAGER, minhaEmpresa);
         UUID id = UUID.randomUUID();
         when(repository.findById(id)).thenReturn(Optional.of(usuarioDa(outraEmpresa)));
@@ -110,8 +107,8 @@ class UserCompanyScopeTests {
     }
 
     @Test
-    void gestorNaoTransfereUsuarioParaOutraEmpresa() {
-        autenticado(UserRole.FLEET_MANAGER, minhaEmpresa);
+    void naoTransfereUsuarioParaOutraEmpresa() {
+        autenticado(UserRole.ADMIN, minhaEmpresa);
         UUID id = UUID.randomUUID();
         User alvo = usuarioDa(minhaEmpresa);
         when(repository.findById(id)).thenReturn(Optional.of(alvo));
@@ -123,10 +120,20 @@ class UserCompanyScopeTests {
         assertEquals(minhaEmpresa, alvo.getCompanyUuid());
     }
 
+    @Test
+    void passageiroSemEmpresaFicaForaDoAlcance() {
+        autenticado(UserRole.ADMIN, minhaEmpresa);
+        UUID id = UUID.randomUUID();
+        when(repository.findById(id)).thenReturn(Optional.of(
+                new User("Passageira", "passageira@example.com", "hash", UserRole.CUSTOMER, null)));
+
+        assertThrows(AccessDeniedException.class, () -> new FindUserService(repository, access).execute(id));
+    }
+
     // ---------- cadastro ----------
 
     @Test
-    void gestorCadastraDentroDaPropriaEmpresa() {
+    void cadastroCaiNaEmpresaDeQuemOpera() {
         autenticado(UserRole.FLEET_MANAGER, minhaEmpresa);
         when(repository.existsByEmail(anyString())).thenReturn(false);
         when(encoder.encode(anyString())).thenReturn("hash");
@@ -146,7 +153,7 @@ class UserCompanyScopeTests {
         when(repository.existsByEmail(anyString())).thenReturn(false);
 
         assertThrows(AccessDeniedException.class, () -> new CreateUserService(repository, encoder, access).execute(
-                new CreateUserRequest("Novo", "novo@example.com", "senha123", UserRole.ADMIN, null)));
+                new CreateUserRequest("Novo", "novo@example.com", "senha123", UserRole.ADMIN, minhaEmpresa)));
         verify(repository, never()).save(any());
     }
 
@@ -162,17 +169,18 @@ class UserCompanyScopeTests {
     }
 
     @Test
-    void administradorCadastraEmQualquerEmpresa() {
-        autenticado(UserRole.ADMIN, null);
+    void administradorCriaOutroAdministradorDaPropriaEmpresa() {
+        autenticado(UserRole.ADMIN, minhaEmpresa);
         when(repository.existsByEmail(anyString())).thenReturn(false);
         when(encoder.encode(anyString())).thenReturn("hash");
         when(repository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         new CreateUserService(repository, encoder, access).execute(
-                new CreateUserRequest("Novo", "novo@example.com", "senha123", UserRole.FLEET_MANAGER, outraEmpresa));
+                new CreateUserRequest("Nova Admin", "nova@example.com", "senha123", UserRole.ADMIN, null));
 
         ArgumentCaptor<User> salvo = ArgumentCaptor.forClass(User.class);
         verify(repository).save(salvo.capture());
-        assertEquals(outraEmpresa, salvo.getValue().getCompanyUuid());
+        assertEquals(UserRole.ADMIN, salvo.getValue().getRole());
+        assertEquals(minhaEmpresa, salvo.getValue().getCompanyUuid());
     }
 }

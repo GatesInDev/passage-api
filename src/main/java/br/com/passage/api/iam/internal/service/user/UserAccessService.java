@@ -12,11 +12,10 @@ import java.util.UUID;
 /**
  * Resolve o alcance do usuário autenticado dentro do cadastro de usuários.
  *
- * <p>Segue o mesmo desenho do {@code FleetAccessService} e do
- * {@code TicketAccessService}: o administrador geral enxerga todas as
- * empresas, e o gestor de frota enxerga apenas a própria. Os demais
- * perfis não chegam aqui — o {@code @PreAuthorize} do controller os
- * barra antes.</p>
+ * <p>Segue o mesmo desenho do {@code TripAccessService} e do
+ * {@code RouteAccessService}: quem administra — o administrador e o
+ * gestor de frota — fica restrito à própria empresa. Não existe perfil
+ * que enxergue os usuários de todas elas.</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -27,59 +26,46 @@ public class UserAccessService {
     /**
      * Empresa a ser aplicada nas consultas e nas gravações.
      *
-     * @return {@code null} para o administrador geral, que administra
-     *         todas as empresas; caso contrário, a empresa do gestor.
+     * <p>Nunca é nula: um administrador sem empresa vinculada não
+     * administra ninguém.</p>
      */
     public UUID currentCompanyId() {
         var user = iamApi.currentUser();
 
-        if (user.role() == UserRole.ADMIN) {
-            return null;
+        if (user.role() != UserRole.ADMIN && user.role() != UserRole.FLEET_MANAGER) {
+            throw new AccessDeniedException(
+                    "O cadastro de usuários é do administrador e do gestor de frota.");
         }
 
-        if (user.role() != UserRole.FLEET_MANAGER || user.companyUuid() == null) {
+        if (user.companyUuid() == null) {
             throw new AccessDeniedException(
-                    "O cadastro de usuários exige um administrador ou um gestor vinculado a uma empresa.");
+                    "Usuário sem empresa vinculada não pode administrar usuários.");
         }
 
         return user.companyUuid();
     }
 
     /**
-     * Garante que o usuário alvo pertence ao alcance de quem está
-     * operando. Passageiros e administradores, que não têm empresa,
-     * ficam fora do alcance do gestor.
+     * Garante que o usuário alvo pertence à empresa de quem está
+     * operando.
      *
-     * @throws AccessDeniedException quando o alvo é de outra empresa.
+     * @throws AccessDeniedException quando o alvo é de outra empresa ou
+     *         não tem empresa alguma, como os passageiros.
      */
     public void requireVisible(User target) {
-        UUID companyId = currentCompanyId();
-
-        if (companyId != null && !companyId.equals(target.getCompanyUuid())) {
+        if (!currentCompanyId().equals(target.getCompanyUuid())) {
             throw new AccessDeniedException("Você não administra usuários de outra empresa.");
         }
     }
 
     /**
-     * Empresa que será gravada no usuário.
-     *
-     * <p>O gestor não escolhe: o vínculo é sempre o dele, mesmo que o
-     * payload peça outro. O administrador grava a empresa informada.</p>
-     */
-    public UUID resolveCompany(UUID requestedCompanyId) {
-        UUID companyId = currentCompanyId();
-
-        return companyId == null ? requestedCompanyId : companyId;
-    }
-
-    /**
-     * Impede que um gestor crie ou promova um administrador geral — isso
-     * lhe daria, em um passo, acesso a todas as empresas.
+     * Impede que o gestor crie ou promova um administrador — isso lhe
+     * daria, em um passo, o comando da empresa inteira.
      */
     public void requireAssignableRole(UserRole role) {
-        if (role == UserRole.ADMIN && currentCompanyId() != null) {
+        if (role == UserRole.ADMIN && iamApi.currentUser().role() != UserRole.ADMIN) {
             throw new AccessDeniedException(
-                    "Apenas um administrador geral pode criar ou promover outro administrador.");
+                    "Apenas um administrador pode criar ou promover outro administrador.");
         }
     }
 }
