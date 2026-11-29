@@ -59,6 +59,23 @@ public class UserAccessService {
     }
 
     /**
+     * Garante que o alvo pode ser alterado ou removido por quem está
+     * operando.
+     *
+     * <p>Além do recorte por empresa, protege a conta do administrador:
+     * sem isto, um gestor desativaria ou removeria o administrador da
+     * própria empresa.</p>
+     */
+    public void requireManageable(User target) {
+        requireVisible(target);
+
+        if (target.getRole() == UserRole.ADMIN && iamApi.currentUser().role() != UserRole.ADMIN) {
+            throw new AccessDeniedException(
+                    "Apenas um administrador altera ou remove outro administrador.");
+        }
+    }
+
+    /**
      * Impede que o gestor crie ou promova um administrador — isso lhe
      * daria, em um passo, o comando da empresa inteira.
      */

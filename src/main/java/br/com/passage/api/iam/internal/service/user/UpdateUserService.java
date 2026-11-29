@@ -24,7 +24,7 @@ public class UpdateUserService {
                 .filter(existingUser -> !existingUser.isDeleted())
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com o identificador: " + id));
 
-        userAccessService.requireVisible(user);
+        userAccessService.requireManageable(user);
         userAccessService.requireAssignableRole(request.role());
 
         user.setName(request.name());

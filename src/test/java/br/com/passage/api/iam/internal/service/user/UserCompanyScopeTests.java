@@ -130,6 +130,44 @@ class UserCompanyScopeTests {
         assertThrows(AccessDeniedException.class, () -> new FindUserService(repository, access).execute(id));
     }
 
+    @Test
+    void gestorNaoAlteraAContaDoAdministrador() {
+        autenticado(UserRole.FLEET_MANAGER, minhaEmpresa);
+        UUID id = UUID.randomUUID();
+        when(repository.findById(id)).thenReturn(Optional.of(
+                new User("Chefe", "chefe@example.com", "hash", UserRole.ADMIN, minhaEmpresa)));
+
+        assertThrows(AccessDeniedException.class, () -> new UpdateUserService(repository, access)
+                .execute(id, new UpdateUserRequest("Chefe", UserRole.FLEET_MANAGER, minhaEmpresa, false)));
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void gestorNaoRemoveAContaDoAdministrador() {
+        autenticado(UserRole.FLEET_MANAGER, minhaEmpresa);
+        UUID id = UUID.randomUUID();
+        when(repository.findById(id)).thenReturn(Optional.of(
+                new User("Chefe", "chefe@example.com", "hash", UserRole.ADMIN, minhaEmpresa)));
+
+        assertThrows(AccessDeniedException.class,
+                () -> new DeleteUserService(repository, access).execute(id));
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void administradorAlteraOutroAdministrador() {
+        autenticado(UserRole.ADMIN, minhaEmpresa);
+        UUID id = UUID.randomUUID();
+        User colega = new User("Colega", "colega@example.com", "hash", UserRole.ADMIN, minhaEmpresa);
+        when(repository.findById(id)).thenReturn(Optional.of(colega));
+        when(repository.save(colega)).thenReturn(colega);
+
+        new UpdateUserService(repository, access)
+                .execute(id, new UpdateUserRequest("Colega", UserRole.ADMIN, minhaEmpresa, false));
+
+        assertFalse(colega.isActive());
+    }
+
     // ---------- cadastro ----------
 
     @Test
