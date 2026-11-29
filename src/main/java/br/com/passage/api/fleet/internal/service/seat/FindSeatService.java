@@ -22,18 +22,23 @@ public class FindSeatService {
     @Transactional(readOnly = true)
     public Seat findEntity(UUID busId, UUID id) {
         findBusService.findEntity(busId);
+        return findSeat(busId, id);
+    }
+
+    private Seat findSeat(UUID busId, UUID id) {
         return seatRepository.findByIdAndBus_IdAndIsDeletedFalse(id, busId)
                 .orElseThrow(() -> new ResourceNotFoundException("Seat not found: " + id));
     }
 
     @Transactional(readOnly = true)
     public SeatResponse execute(UUID busId, UUID id) {
-        return SeatResponse.from(findEntity(busId, id));
+        findBusService.findForSeatRead(busId);
+        return SeatResponse.from(findSeat(busId, id));
     }
 
     @Transactional(readOnly = true)
     public List<SeatResponse> executeAll(UUID busId) {
-        findBusService.findEntity(busId);
+        findBusService.findForSeatRead(busId);
         return seatRepository.findAllByBus_IdAndIsDeletedFalse(busId).stream()
                 .map(SeatResponse::from).toList();
     }

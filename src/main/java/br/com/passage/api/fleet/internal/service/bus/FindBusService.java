@@ -21,7 +21,15 @@ public class FindBusService {
 
     @Transactional(readOnly = true)
     public Bus findEntity(UUID id) {
-        UUID companyId = fleetAccessService.currentCompanyId();
+        return findEntity(id, fleetAccessService.currentCompanyId());
+    }
+
+    @Transactional(readOnly = true)
+    public Bus findForSeatRead(UUID id) {
+        return findEntity(id, fleetAccessService.currentSeatReadCompanyId());
+    }
+
+    private Bus findEntity(UUID id, UUID companyId) {
         return busRepository.findVisibleById(id, companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bus not found: " + id));
     }

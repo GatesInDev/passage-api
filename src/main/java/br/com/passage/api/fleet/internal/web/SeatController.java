@@ -38,14 +38,14 @@ public class SeatController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'FLEET_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'FLEET_MANAGER', 'TICKET_SELLER')")
     @Operation(summary = "List seats on a bus")
     public ResponseEntity<List<SeatResponse>> findAll(@PathVariable UUID busId) {
         return ResponseEntity.ok(findSeatService.executeAll(busId));
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'FLEET_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'FLEET_MANAGER', 'TICKET_SELLER')")
     @Operation(summary = "Find a seat on a bus")
     public ResponseEntity<SeatResponse> findById(@PathVariable UUID busId, @PathVariable UUID id) {
         return ResponseEntity.ok(findSeatService.execute(busId, id));

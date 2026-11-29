@@ -11,6 +11,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Arrays;
 import java.util.UUID;
 
 @Service
@@ -21,10 +22,17 @@ public class FleetAccessService {
     private final CompanyRepository companyRepository;
 
     public UUID currentCompanyId() {
+        return currentCompanyId(UserRole.ADMIN, UserRole.FLEET_MANAGER);
+    }
+
+    public UUID currentSeatReadCompanyId() {
+        return currentCompanyId(UserRole.ADMIN, UserRole.FLEET_MANAGER, UserRole.TICKET_SELLER);
+    }
+
+    private UUID currentCompanyId(UserRole... allowedRoles) {
         var user = iamApi.currentUser();
-        if ((user.role() != UserRole.ADMIN && user.role() != UserRole.FLEET_MANAGER)
-                || user.companyUuid() == null) {
-            throw new AccessDeniedException("Fleet access requires an administrator or a manager linked to a company.");
+        if (user.companyUuid() == null || Arrays.stream(allowedRoles).noneMatch(role -> role == user.role())) {
+            throw new AccessDeniedException("Fleet access requires an authorized role linked to a company.");
         }
         return user.companyUuid();
     }
