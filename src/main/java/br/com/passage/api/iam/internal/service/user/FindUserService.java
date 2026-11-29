@@ -16,6 +16,7 @@ import java.util.UUID;
 public class FindUserService {
 
     private final UserRepository userRepository;
+    private final UserAccessService userAccessService;
 
     @Transactional(readOnly = true)
     public UserResponse execute(UUID id) {
@@ -23,12 +24,24 @@ public class FindUserService {
                 .filter(existingUser -> !existingUser.isDeleted())
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com o identificador: " + id));
 
+        userAccessService.requireVisible(user);
+
         return toResponse(user);
     }
 
+    /**
+     * Usuários visíveis para quem está operando: todos, para o
+     * administrador geral; apenas os da própria empresa, para o gestor.
+     */
     @Transactional(readOnly = true)
     public List<UserResponse> executeAll() {
-        return userRepository.findAll().stream()
+        UUID companyId = userAccessService.currentCompanyId();
+
+        List<User> users = companyId == null
+                ? userRepository.findAll()
+                : userRepository.findAllByCompanyUuid(companyId);
+
+        return users.stream()
                 .filter(user -> !user.isDeleted())
                 .map(this::toResponse)
                 .toList();

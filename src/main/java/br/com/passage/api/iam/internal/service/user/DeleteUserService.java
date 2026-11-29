@@ -14,12 +14,15 @@ import java.util.UUID;
 public class DeleteUserService {
 
     private final UserRepository userRepository;
+    private final UserAccessService userAccessService;
 
     @Transactional
     public void execute(UUID id) {
         User user = userRepository.findById(id)
                 .filter(existingUser -> !existingUser.isDeleted())
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com o identificador: " + id));
+
+        userAccessService.requireVisible(user);
 
         user.setDeleted(true);
         user.setActive(false);

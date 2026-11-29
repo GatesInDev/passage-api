@@ -16,6 +16,7 @@ import java.util.UUID;
 public class UpdateUserService {
 
     private final UserRepository userRepository;
+    private final UserAccessService userAccessService;
 
     @Transactional
     public UserResponse execute(UUID id, UpdateUserRequest request) {
@@ -23,9 +24,13 @@ public class UpdateUserService {
                 .filter(existingUser -> !existingUser.isDeleted())
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com o identificador: " + id));
 
+        userAccessService.requireVisible(user);
+        userAccessService.requireAssignableRole(request.role());
+
         user.setName(request.name());
         user.setRole(request.role());
-        user.setCompanyUuid(request.companyUuid());
+        // O gestor não transfere ninguém para outra empresa.
+        user.setCompanyUuid(userAccessService.resolveCompany(request.companyUuid()));
         user.setActive(request.isActive());
 
         User updatedUser = userRepository.save(user);
