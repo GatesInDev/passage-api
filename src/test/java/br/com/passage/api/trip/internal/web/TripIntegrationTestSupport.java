@@ -178,8 +178,8 @@ abstract class TripIntegrationTestSupport {
     }
 
     protected RequestPostProcessor principal(UserRole role) {
-        // O administrador não é vinculado a empresa: enxerga todas.
-        UUID companyUuid = role == UserRole.ADMIN ? null : ownCompany.getId();
+        // ADMIN e gestor ficam vinculados à própria empresa.
+        UUID companyUuid = ownCompany.getId();
         return principal(role, companyUuid);
     }
 

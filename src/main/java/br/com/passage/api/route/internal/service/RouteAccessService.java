@@ -19,14 +19,15 @@ public class RouteAccessService {
     public UUID visibleCompanyUuid() {
         CurrentUser user = iamApi.currentUser();
 
-        if (user.role() != UserRole.FLEET_MANAGER) {
-            return null;                      // ADMIN e os demais perfis veem tudo
+        // Quem gerencia rotas (ADMIN e gestor) fica restrito à própria empresa.
+        if (user.role() != UserRole.ADMIN && user.role() != UserRole.FLEET_MANAGER) {
+            return null;
         }
 
         if (user.companyUuid() == null) {
-            throw new AccessDeniedException("Gestor sem empresa vinculada não pode acessar rotas.");
+            throw new AccessDeniedException("Usuário sem empresa vinculada não pode acessar rotas.");
         }
 
-        return user.companyUuid();            // gestor vê só a própria empresa
+        return user.companyUuid();
     }
 }

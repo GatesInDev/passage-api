@@ -25,7 +25,7 @@ public record CreateRouteRequest
         String code,
 
         @Schema(
-                description = "UUID da empresa dona da rota. Obrigatório apenas para ADMIN; para FLEET_MANAGER é ignorado, e a empresa vem do usuário logado.",
+                description = "Ignorado: a rota é cadastrada na empresa do usuário logado.",
                 example = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
         )
         UUID companyUuid,

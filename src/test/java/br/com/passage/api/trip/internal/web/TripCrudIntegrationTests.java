@@ -46,18 +46,19 @@ class TripCrudIntegrationTests extends TripIntegrationTestSupport {
 
     @Test
     void tripInheritsTheCompanyOfTheRoute() throws Exception {
-        String payload = createPayload("VIAGEM-ADM", otherRoute.getId(), otherBus.getId(), otherDriver.getId());
+        String payload = createPayload("VIAGEM-ADM", ownRoute.getId(), ownBus.getId(), ownDriver.getId());
 
         admin(post(PATH).content(payload))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("companyUuid").value(otherCompany.getId().toString()));
+                .andExpect(jsonPath("companyUuid").value(ownCompany.getId().toString()));
     }
 
-    @Test
-    void managerCannotScheduleOnAnotherCompanyRoute() throws Exception {
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"ADMIN", "FLEET_MANAGER"})
+    void userCannotScheduleOnAnotherCompanyRoute(UserRole role) throws Exception {
         String payload = createPayload("VIAGEM-ALHEIA", otherRoute.getId(), otherBus.getId(), otherDriver.getId());
 
-        manager(post(PATH).content(payload)).andExpect(status().isForbidden());
+        as(role, post(PATH).content(payload)).andExpect(status().isForbidden());
     }
 
     @Test
@@ -129,32 +130,34 @@ class TripCrudIntegrationTests extends TripIntegrationTestSupport {
         manager(post(PATH).content(ownCreatePayload("VIAGEM-DUP"))).andExpect(status().isConflict());
     }
 
-    @Test
-    void managerNeverReachesAnotherCompanyTrips() throws Exception {
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"ADMIN", "FLEET_MANAGER"})
+    void userNeverReachesAnotherCompanyTrips(UserRole role) throws Exception {
         UUID foreign = otherTrip.getId();
 
-        manager(get(PATH)).andExpect(status().isOk())
+        as(role, get(PATH)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(ownTrip.getId())).exists())
                 .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(foreign)).doesNotExist());
 
-        manager(get(PATH + "/{id}", foreign)).andExpect(status().isNotFound());
-        manager(put(PATH + "/{id}", foreign).content(updatePayload(otherBus.getId(), otherDriver.getId(), BOARDING, "1")))
+        as(role, get(PATH + "/{id}", foreign)).andExpect(status().isNotFound());
+        as(role, put(PATH + "/{id}", foreign).content(updatePayload(otherBus.getId(), otherDriver.getId(), BOARDING, "1")))
                 .andExpect(status().isNotFound());
-        manager(delete(PATH + "/{id}", foreign)).andExpect(status().isNotFound());
+        as(role, delete(PATH + "/{id}", foreign)).andExpect(status().isNotFound());
 
         Trip stored = trips.findById(foreign).orElseThrow();
         assertEquals(SCHEDULED, stored.getStatus());
         assertFalse(stored.isDeleted());
     }
 
-    @Test
-    void managerWithoutCompanyIsDenied() throws Exception {
-        as(UserRole.FLEET_MANAGER, null, get(PATH)).andExpect(status().isForbidden());
-        as(UserRole.FLEET_MANAGER, null, get(PATH + "/{id}", ownTrip.getId())).andExpect(status().isForbidden());
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"ADMIN", "FLEET_MANAGER"})
+    void userWithoutCompanyIsDenied(UserRole role) throws Exception {
+        as(role, null, get(PATH)).andExpect(status().isForbidden());
+        as(role, null, get(PATH + "/{id}", ownTrip.getId())).andExpect(status().isForbidden());
     }
 
     @ParameterizedTest
-    @EnumSource(value = UserRole.class, names = {"ADMIN", "CUSTOMER", "TICKET_SELLER", "INSPECTOR"})
+    @EnumSource(value = UserRole.class, names = {"CUSTOMER", "TICKET_SELLER", "INSPECTOR"})
     void otherProfilesSeeTheTripsOfEveryCompany(UserRole role) throws Exception {
         as(role, get(PATH)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(ownTrip.getId())).exists())

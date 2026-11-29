@@ -40,45 +40,43 @@ class RouteCrudIntegrationTests extends RouteIntegrationTestSupport {
         manager(delete(PATH + "/{id}", id)).andExpect(status().isNoContent());
     }
 
-    @Test
-    void managerCompanyWinsOverPayload() throws Exception {
-        // Mesmo informando outra empresa, a rota fica na empresa do gestor.
-        manager(post(PATH).content(createPayload("ROTA-SPOOF", otherCompany)))
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"ADMIN", "FLEET_MANAGER"})
+    void userCompanyWinsOverPayload(UserRole role) throws Exception {
+        // Mesmo informando outra empresa, a rota fica na empresa do usuário.
+        as(role, post(PATH).content(createPayload("ROTA-SPOOF-" + role.ordinal(), otherCompany)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("companyUuid").value(ownCompany.toString()));
+
+        as(role, post(PATH).content(createPayload("ROTA-SEM-PAYLOAD-" + role.ordinal())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("companyUuid").value(ownCompany.toString()));
     }
 
-    @Test
-    void administratorMustInformTheCompany() throws Exception {
-        admin(post(PATH).content(createPayload("ROTA-ADM-1"))).andExpect(status().isConflict());
-
-        admin(post(PATH).content(createPayload("ROTA-ADM-2", otherCompany)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("companyUuid").value(otherCompany.toString()));
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"ADMIN", "FLEET_MANAGER"})
+    void userWithoutCompanyIsDenied(UserRole role) throws Exception {
+        as(role, null, get(PATH)).andExpect(status().isForbidden());
+        as(role, null, get(PATH + "/{id}", ownRoute.getId())).andExpect(status().isForbidden());
+        as(role, null, post(PATH).content(createPayload("ROTA-SEM-EMPRESA")))
+                .andExpect(status().isForbidden());
     }
 
-    @Test
-    void managerWithoutCompanyIsDenied() throws Exception {
-        as(UserRole.FLEET_MANAGER, null, get(PATH)).andExpect(status().isForbidden());
-        as(UserRole.FLEET_MANAGER, null, get(PATH + "/{id}", ownRoute.getId())).andExpect(status().isForbidden());
-        as(UserRole.FLEET_MANAGER, null, post(PATH).content(createPayload("ROTA-SEM-EMPRESA")))
-                .andExpect(status().isConflict());
-    }
-
-    @Test
-    void managerNeverReachesAnotherCompanyRoutes() throws Exception {
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"ADMIN", "FLEET_MANAGER"})
+    void userNeverReachesAnotherCompanyRoutes(UserRole role) throws Exception {
         UUID foreign = otherRoute.getId();
 
         // A listagem traz apenas a própria empresa.
-        manager(get(PATH)).andExpect(status().isOk())
+        as(role, get(PATH)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(ownRoute.getId())).exists())
                 .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(foreign)).doesNotExist());
 
         // A rota alheia se comporta como inexistente.
-        manager(get(PATH + "/{id}", foreign)).andExpect(status().isNotFound());
-        manager(put(PATH + "/{id}", foreign).content(updatePayload("Invasão", true)))
+        as(role, get(PATH + "/{id}", foreign)).andExpect(status().isNotFound());
+        as(role, put(PATH + "/{id}", foreign).content(updatePayload("Invasão", true)))
                 .andExpect(status().isNotFound());
-        manager(delete(PATH + "/{id}", foreign)).andExpect(status().isNotFound());
+        as(role, delete(PATH + "/{id}", foreign)).andExpect(status().isNotFound());
 
         Route stored = routes.findById(foreign).orElseThrow();
         assertEquals("São Paulo", stored.getDestinationCity());
@@ -86,7 +84,7 @@ class RouteCrudIntegrationTests extends RouteIntegrationTestSupport {
     }
 
     @ParameterizedTest
-    @EnumSource(value = UserRole.class, names = {"ADMIN", "CUSTOMER", "TICKET_SELLER", "INSPECTOR"})
+    @EnumSource(value = UserRole.class, names = {"CUSTOMER", "TICKET_SELLER", "INSPECTOR"})
     void otherProfilesSeeTheRoutesOfEveryCompany(UserRole role) throws Exception {
         as(role, get(PATH)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(ownRoute.getId())).exists())

@@ -19,14 +19,15 @@ public class TripAccessService {
     public UUID visibleCompanyUuid() {
         CurrentUser user = iamApi.currentUser();
 
-        if (user.role() != UserRole.FLEET_MANAGER) {
-            return null;                      // ADMIN e os demais perfis veem tudo
+        // Quem gerencia viagens (ADMIN e gestor) fica restrito à própria empresa.
+        if (user.role() != UserRole.ADMIN && user.role() != UserRole.FLEET_MANAGER) {
+            return null;
         }
 
         if (user.companyUuid() == null) {
-            throw new AccessDeniedException("Gestor sem empresa vinculada não pode acessar viagens.");
+            throw new AccessDeniedException("Usuário sem empresa vinculada não pode acessar viagens.");
         }
 
-        return user.companyUuid();            // gestor vê só a própria empresa
+        return user.companyUuid();
     }
 }
