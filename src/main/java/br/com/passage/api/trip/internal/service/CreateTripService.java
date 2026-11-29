@@ -6,9 +6,6 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import br.com.passage.api.iam.CurrentUser;
-import br.com.passage.api.iam.IamApi;
-import br.com.passage.api.iam.enums.UserRole;
 import br.com.passage.api.route.RouteApi;
 import br.com.passage.api.shared.domain.exceptions.BusinessException;
 import br.com.passage.api.trip.enums.TripStatus;
@@ -25,7 +22,7 @@ public class CreateTripService {
     private final TripFleetValidator tripFleetValidator;
     private final TripScheduleValidator tripScheduleValidator;
     private final TripRepository tripRepository;
-    private final IamApi iamApi;
+    private final TripAccessService tripAccessService;
     private final RouteApi routeApi;
 
     @Transactional 
@@ -35,10 +32,10 @@ public class CreateTripService {
             throw new BusinessException("Já existe uma viagem cadastrada com o código " + request.code());
         }
 
-        CurrentUser user = iamApi.currentUser();
         UUID companyUuid = routeApi.findCompanyUuid(request.routeId());
 
-        if(user.role() != UserRole.ADMIN && !companyUuid.equals(user.companyUuid())){
+        // ADMIN e gestor só agendam viagens em rotas da própria empresa.
+        if(!companyUuid.equals(tripAccessService.visibleCompanyUuid())){
             throw new AccessDeniedException("Usuário não tem permissão para criar uma viagem para esta rota.");
         }
         

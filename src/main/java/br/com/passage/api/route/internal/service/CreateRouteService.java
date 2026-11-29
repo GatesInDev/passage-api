@@ -5,9 +5,6 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import br.com.passage.api.iam.CurrentUser;
-import br.com.passage.api.iam.IamApi;
-import br.com.passage.api.iam.enums.UserRole;
 import br.com.passage.api.route.internal.domain.entities.Route;
 import br.com.passage.api.route.internal.dto.CreateRouteRequest;
 import br.com.passage.api.route.internal.dto.RouteResponse;
@@ -21,7 +18,7 @@ public class CreateRouteService {
 
     private final RouteConsistencyValidator routeConsistencyValidator;
     private final RouteRepository routeRepository;
-    private final IamApi iamApi;
+    private final RouteAccessService routeAccessService;
 
     @Transactional
     public RouteResponse execute(CreateRouteRequest request){
@@ -30,20 +27,8 @@ public class CreateRouteService {
             throw new BusinessException("Já existe uma rota cadastrada com o código " + request.code());
         }
 
-        CurrentUser user = iamApi.currentUser();
-        UUID companyUuid;
-
-        if(user.role() == UserRole.ADMIN){
-            companyUuid = request.companyUuid();
-            if(companyUuid == null){
-                throw new BusinessException("Para usuários ADMIN, o UUID da empresa deve ser informado no payload.");
-            }
-        }else{
-            companyUuid = user.companyUuid();
-            if(companyUuid == null){
-                throw new BusinessException("Usuário sem empresa vinculada não pode cadastrar rotas.");
-            }
-        }
+        // A rota nasce sempre na empresa do usuário; o companyUuid do payload é ignorado.
+        UUID companyUuid = routeAccessService.visibleCompanyUuid();
 
         routeConsistencyValidator.validate(request.originCity(), request.originState(),
                 request.destinationCity(), request.destinationState(), request.serviceScope());
