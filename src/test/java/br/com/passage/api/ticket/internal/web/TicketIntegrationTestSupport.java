@@ -223,8 +223,7 @@ abstract class TicketIntegrationTestSupport {
     }
 
     protected RequestPostProcessor principal(UserRole role) {
-        // O administrador não é vinculado a empresa: enxerga todas.
-        UUID companyUuid = role == UserRole.ADMIN ? null : ownCompany;
+        UUID companyUuid = ownCompany;
         return principal(role, companyUuid);
     }
 

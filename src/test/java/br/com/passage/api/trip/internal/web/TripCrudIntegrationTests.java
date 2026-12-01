@@ -157,7 +157,17 @@ class TripCrudIntegrationTests extends TripIntegrationTestSupport {
     }
 
     @ParameterizedTest
-    @EnumSource(value = UserRole.class, names = {"CUSTOMER", "TICKET_SELLER", "INSPECTOR"})
+    @EnumSource(value = UserRole.class, names = {"TICKET_SELLER", "INSPECTOR"})
+    void operatorsOnlyReadOwnCompany(UserRole role) throws Exception {
+        as(role, get(PATH)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(ownTrip.getId())).exists())
+                .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(otherTrip.getId())).doesNotExist());
+        as(role, get(PATH + "/{id}", otherTrip.getId())).andExpect(status().isNotFound());
+        as(role, null, get(PATH)).andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"CUSTOMER"})
     void otherProfilesSeeTheTripsOfEveryCompany(UserRole role) throws Exception {
         as(role, get(PATH)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(ownTrip.getId())).exists())

@@ -19,8 +19,7 @@ public class TripAccessService {
     public UUID visibleCompanyUuid() {
         CurrentUser user = iamApi.currentUser();
 
-        // Quem gerencia viagens (ADMIN e gestor) fica restrito à própria empresa.
-        if (user.role() != UserRole.ADMIN && user.role() != UserRole.FLEET_MANAGER) {
+        if (user.role() == UserRole.CUSTOMER) {
             return null;
         }
 
