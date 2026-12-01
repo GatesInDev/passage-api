@@ -10,9 +10,9 @@
 	</parent>
 	<groupId>br.com.passage</groupId>
 	<artifactId>api</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
-	<name/>
-	<description/>
+	<version>0.1.0-alpha.1</version>
+	<name>Passage API</name>
+	<description>Passenger transport management and ticketing API</description>
 	<url/>
 	<licenses>
 		<license/>

@@ -12,6 +12,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class TicketCrudIntegrationTests extends TicketIntegrationTestSupport {
 
     @Test
+    void administratorWithoutCompanyCannotReadTickets() throws Exception {
+        mvc.perform(get(PATH).with(principal(br.com.passage.api.iam.enums.UserRole.ADMIN, null)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void sellerRunsTheWholeTicketLifecycle() throws Exception {
         var created = seller(post(PATH).content(createPayload("PASS-100")))
                 .andExpect(status().isCreated())
@@ -71,18 +77,25 @@ class TicketCrudIntegrationTests extends TicketIntegrationTestSupport {
         seller(get(PATH + "/{id}", foreign)).andExpect(status().isNotFound());
         seller(put(PATH + "/{id}", foreign).content(updatePayload("Invasor", true)))
                 .andExpect(status().isNotFound());
-        admin(delete(PATH + "/{id}", foreign)).andExpect(status().isNoContent());
+        admin(delete(PATH + "/{id}", foreign)).andExpect(status().isNotFound());
 
         assertEquals("Carlos Rival", tickets.findById(foreign).orElseThrow().getPassengerName());
     }
 
     @Test
-    void administratorReachesEveryCompany() throws Exception {
+    void administratorOnlyReachesOwnCompany() throws Exception {
         admin(get(PATH)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(existingTicket.getId())).exists())
-                .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(otherCompanyTicket.getId())).exists());
+                .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(otherCompanyTicket.getId())).doesNotExist());
 
-        admin(get(PATH + "/{id}", otherCompanyTicket.getId())).andExpect(status().isOk());
+        admin(get(PATH + "/{id}", otherCompanyTicket.getId())).andExpect(status().isNotFound());
+        admin(put(PATH + "/{id}", otherCompanyTicket.getId()).content(updatePayload("Foreign Update", true)))
+                .andExpect(status().isNotFound());
+        admin(delete(PATH + "/{id}", otherCompanyTicket.getId())).andExpect(status().isNotFound());
+        admin(put(PATH + "/{id}", existingTicket.getId())
+                .content(updatePayload("Own Update", otherCompanyTrip.getId(), otherSeat.getId(), true)))
+                .andExpect(status().isForbidden());
+        assertFalse(tickets.findById(otherCompanyTicket.getId()).orElseThrow().isDeleted());
     }
 
     @Test
@@ -124,10 +137,8 @@ class TicketCrudIntegrationTests extends TicketIntegrationTestSupport {
         seller(post(PATH).content(createPayload("PASS-FOREIGN", otherCompanyTrip.getId(), otherSeat.getId())))
                 .andExpect(status().isForbidden());
 
-        // O administrador opera qualquer empresa, e a passagem herda a da viagem.
         admin(post(PATH).content(createPayload("PASS-ADMIN", otherCompanyTrip.getId(), otherSeat.getId())))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("companyUuid").value(otherCompany.toString()));
+                .andExpect(status().isForbidden());
     }
 
     @Test

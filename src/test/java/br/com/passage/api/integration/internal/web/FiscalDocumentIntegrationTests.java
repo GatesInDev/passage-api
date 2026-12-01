@@ -61,6 +61,11 @@ class FiscalDocumentIntegrationTests {
     }
 
     @Test
+    void administratorWithoutCompanyCannotReadDocuments() throws Exception {
+        mvc.perform(get(PATH).with(principal(UserRole.ADMIN, null))).andExpect(status().isForbidden());
+    }
+
+    @Test
     void issuingProducesAnAuthorizedDocument() {
         FiscalDocument document = issueService.execute(ownTicket.getId());
 
@@ -98,7 +103,12 @@ class FiscalDocumentIntegrationTests {
                 .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(own)).exists())
                 .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(foreign)).doesNotExist());
 
-        admin(get(PATH + "/{id}", foreign)).andExpect(status().isOk());
+        admin(get(PATH + "/{id}", foreign)).andExpect(status().isNotFound());
+        admin(get(PATH)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(foreign)).doesNotExist());
+        admin(post(PATH + "/{id}/cancel", foreign)).andExpect(status().isNotFound());
+        admin(post(PATH + "/{id}/retry", foreign)).andExpect(status().isNotFound());
+        assertEquals(FiscalDocumentStatus.AUTHORIZED, documents.findById(foreign).orElseThrow().getStatus());
     }
 
     @Test
@@ -174,7 +184,10 @@ class FiscalDocumentIntegrationTests {
     }
 
     private RequestPostProcessor principal(UserRole role) {
-        UUID companyUuid = role == UserRole.ADMIN ? null : ownCompany;
+        return principal(role, ownCompany);
+    }
+
+    private RequestPostProcessor principal(UserRole role, UUID companyUuid) {
         User user = new User("Test User", role.name().toLowerCase() + "@example.com",
                 "unused", role, companyUuid);
         ReflectionTestUtils.setField(user, "id", UUID.randomUUID());

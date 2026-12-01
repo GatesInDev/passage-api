@@ -55,7 +55,7 @@ public class TicketSaleValidator {
         }
 
         UUID operatorCompany = ticketAccessService.currentCompanyId();
-        if (operatorCompany != null && !operatorCompany.equals(trip.companyUuid())) {
+        if (!operatorCompany.equals(trip.companyUuid())) {
             throw new AccessDeniedException("Não é possível vender passagens de viagens de outra empresa.");
         }
 
